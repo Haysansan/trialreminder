@@ -81,3 +81,7 @@ Server, once: install Docker, `git clone` this repository to `~/trialreminder`,
 create `.env` from `.env.example` (with `DOCKERHUB_USER` set), and run `./deploy.sh`.
 The frontend image is built on the server by `deploy.sh`; the five service images
 come from Docker Hub.
+
+## Moving the repository
+
+See [docs/MOVING_REPO.md](docs/MOVING_REPO.md) to move this repository to another GitHub account.
