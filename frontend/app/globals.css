@@ -1,0 +1,91 @@
+:root {
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --text: #15202b;
+  --muted: #5b6b7a;
+  --line: #d5dde5;
+  --accent: #0b6bcb;
+  --bad: #b3261e;
+  --bad-bg: #fdeceb;
+  --good: #0f766e;
+  --good-bg: #e6f4f1;
+  --warn-bg: #fff4dc;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f161d;
+    --card: #18222c;
+    --text: #e8eef4;
+    --muted: #9aabba;
+    --line: #34434f;
+    --accent: #6db3f5;
+    --bad: #ff8f87;
+    --bad-bg: #4a1a17;
+    --good: #5dcaa5;
+    --good-bg: #12322c;
+    --warn-bg: #3d3115;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 16px 16px 48px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 16px; margin: 0 0 12px; }
+
+.top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.narrow { max-width: 420px; margin: 40px auto; }
+.lead { margin-top: 0; color: var(--muted); }
+.grid { display: grid; gap: 16px; }
+.grid.stats { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 16px; }
+.grid.stats .card { margin: 0; }
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.full { grid-column: 1 / -1; margin: 0; }
+.stat span { display: block; color: var(--muted); font-size: 13px; }
+.stat strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.stat.risk { border-color: var(--bad); background: var(--bad-bg); }
+
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+input, select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+button { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.link { border: none; background: none; color: var(--accent); padding: 4px 0; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+
+.banner { padding: 10px 14px; border-radius: 6px; margin: 0 0 16px; }
+.error { color: var(--bad); }
+.error.banner { background: var(--bad-bg); }
+.ok.banner { background: var(--good-bg); color: var(--good); }
+.muted { color: var(--muted); font-size: 13px; }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 500; }
+td.actions { white-space: nowrap; }
+td.actions button { margin-left: 6px; font-size: 13px; padding: 4px 8px; }
+
+.tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 12px; border: 1px solid var(--line); }
+.tag.warn { background: var(--warn-bg); }
+.tag.good { background: var(--good-bg); color: var(--good); border-color: transparent; }
+
+.plain { list-style: none; margin: 0 0 8px; padding: 0; }
+.plain li { padding: 4px 0; }
+
+.bars { list-style: none; margin: 0; padding: 0; }
+.bars li { display: grid; grid-template-columns: 110px 1fr 80px; gap: 8px; align-items: center; padding: 3px 0; }
+.bar { height: 10px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.bar-label { text-transform: capitalize; }
+.bar-value { text-align: right; font-variant-numeric: tabular-nums; }

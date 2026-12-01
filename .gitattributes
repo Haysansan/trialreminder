@@ -1,0 +1,4 @@
+# Keep Unix line endings so deploy.sh and entrypoint.sh run on the Linux server.
+* text=auto eol=lf
+*.png binary
+*.ico binary

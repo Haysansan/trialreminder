@@ -1,0 +1,275 @@
+name: trialreminder
+
+# Values come from .env (copy .env.example). On the server, deploy.sh sets
+# IMAGE_TAG to the commit SHA that GitHub Actions built.
+
+x-service: &service
+  restart: unless-stopped
+  mem_limit: 256m
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-mysql: &mysql
+  image: mysql:8.4
+  restart: unless-stopped
+  mem_limit: 512m
+  # Small settings: five MySQL containers have to fit on one small server.
+  command: ["--performance-schema=OFF", "--innodb-buffer-pool-size=32M", "--max-connections=50"]
+  healthcheck:
+    test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+    interval: 10s
+    timeout: 5s
+    retries: 10
+    start_period: 30s
+
+x-db-env: &db-env
+  DB_PORT: "3306"
+  DB_USER: trialreminder
+  DB_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
+services:
+  # ---------- application services ----------
+  user-service:
+    <<: *service
+    image: ${DOCKERHUB_USER:-trialreminder}/user-service:${IMAGE_TAG:-latest}
+    build: ./user-service
+    container_name: user-service
+    environment:
+      <<: *db-env
+      PORT: "3001"
+      DB_HOST: users-db
+      DB_NAME: users_db
+    depends_on:
+      users-db: { condition: service_healthy }
+
+  subscription-service:
+    <<: *service
+    image: ${DOCKERHUB_USER:-trialreminder}/subscription-service:${IMAGE_TAG:-latest}
+    build: ./subscription-service
+    container_name: subscription-service
+    environment:
+      <<: *db-env
+      PORT: "3002"
+      DB_HOST: subs-db
+      DB_NAME: subs_db
+      CATALOG_URL: http://catalog-service:3003
+      NOTIFICATION_URL: http://notification-service:3004
+      REMINDER_HOUR_UTC: ${REMINDER_HOUR_UTC:-2}
+    depends_on:
+      subs-db: { condition: service_healthy }
+
+  catalog-service:
+    <<: *service
+    image: ${DOCKERHUB_USER:-trialreminder}/catalog-service:${IMAGE_TAG:-latest}
+    build: ./catalog-service
+    container_name: catalog-service
+    environment:
+      <<: *db-env
+      PORT: "3003"
+      DB_HOST: catalog-db
+      DB_NAME: catalog_db
+      INJECT_DELAY_MS: ${CATALOG_DELAY_MS:-0}
+    depends_on:
+      catalog-db: { condition: service_healthy }
+
+  notification-service:
+    <<: *service
+    image: ${DOCKERHUB_USER:-trialreminder}/notification-service:${IMAGE_TAG:-latest}
+    build: ./notification-service
+    container_name: notification-service
+    environment:
+      <<: *db-env
+      PORT: "3004"
+      DB_HOST: notify-db
+      DB_NAME: notify_db
+      USER_URL: http://user-service:3001
+      REMINDER_CRON: ${REMINDER_CRON:-*/5 * * * *}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
+    depends_on:
+      notify-db: { condition: service_healthy }
+
+  analytics-service:
+    <<: *service
+    image: ${DOCKERHUB_USER:-trialreminder}/analytics-service:${IMAGE_TAG:-latest}
+    build: ./analytics-service
+    container_name: analytics-service
+    environment:
+      <<: *db-env
+      PORT: "3005"
+      DB_HOST: stats-db
+      DB_NAME: stats_db
+      SUBSCRIPTION_URL: http://subscription-service:3002
+      SUMMARY_TTL_MINUTES: "10"
+    depends_on:
+      stats-db: { condition: service_healthy }
+
+  # Built on the server by deploy.sh (it is not one of the five CI images).
+  frontend:
+    <<: *service
+    image: trialreminder-frontend:local
+    build: ./frontend
+    container_name: frontend
+
+  nginx:
+    <<: *service
+    image: nginx:1.27-alpine
+    container_name: nginx
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on: [frontend, user-service, subscription-service, catalog-service, notification-service, analytics-service]
+
+  # ---------- databases (one per service) ----------
+  users-db:
+    <<: *mysql
+    container_name: users-db
+    environment: &mysql-env
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_USER: trialreminder
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      MYSQL_DATABASE: users_db
+    volumes: [users-db-data:/var/lib/mysql]
+
+  subs-db:
+    <<: *mysql
+    container_name: subs-db
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: subs_db
+    volumes: [subs-db-data:/var/lib/mysql]
+
+  catalog-db:
+    <<: *mysql
+    container_name: catalog-db
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: catalog_db
+    volumes: [catalog-db-data:/var/lib/mysql]
+
+  notify-db:
+    <<: *mysql
+    container_name: notify-db
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: notify_db
+    volumes: [notify-db-data:/var/lib/mysql]
+
+  stats-db:
+    <<: *mysql
+    container_name: stats-db
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: stats_db
+    volumes: [stats-db-data:/var/lib/mysql]
+
+  # ---------- monitoring ----------
+  prometheus:
+    image: prom/prometheus:v3.4.0
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: alertmanager
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/etc/alertmanager/entrypoint.sh"]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./monitoring/alertmanager/entrypoint.sh:/etc/alertmanager/entrypoint.sh:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+
+  loki:
+    image: grafana/loki:3.5.0
+    container_name: loki
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki-config.yml"]
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+
+  promtail:
+    image: grafana/promtail:3.5.0
+    container_name: promtail
+    restart: unless-stopped
+    command: ["-config.file=/etc/promtail/promtail-config.yml"]
+    volumes:
+      - ./monitoring/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
+
+  grafana:
+    image: grafana/grafana:12.0.0
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/trialreminder.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    depends_on: [prometheus, loki]
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    container_name: cadvisor
+    restart: unless-stopped
+    privileged: true
+    devices: ["/dev/kmsg"]
+    command: ["--docker_only=true", "--housekeeping_interval=15s"]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: node-exporter
+    restart: unless-stopped
+    pid: host
+    command: ["--path.rootfs=/host"]
+    volumes:
+      - /:/host:ro
+
+volumes:
+  users-db-data:
+  subs-db-data:
+  catalog-db-data:
+  notify-db-data:
+  stats-db-data:
+  prometheus-data:
+  alertmanager-data:
+  loki-data:
+  grafana-data:

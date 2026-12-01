@@ -1,0 +1,22 @@
+# Template. entrypoint.sh fills in the Telegram values from the environment
+# (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID), so no secret is stored in Git.
+# Alerts go straight to the Telegram Bot API, not through the Notification
+# Service, so they still arrive when that service is the one that failed.
+route:
+  receiver: telegram
+  group_by: [alertname, job]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token: "__TELEGRAM_BOT_TOKEN__"
+        chat_id: __TELEGRAM_CHAT_ID__
+        parse_mode: HTML
+        send_resolved: true
+        message: |-
+          {{ range .Alerts }}{{ if eq .Status "resolved" }}✅ [RESOLVED]{{ else }}🔥 [{{ .Labels.severity | toUpper }}]{{ end }} <b>{{ .Labels.alertname }}</b>: {{ .Annotations.summary }}
+          {{ .Annotations.description }}
+          {{ end }}

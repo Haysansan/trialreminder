@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+coverage/
+.next/
+dist/
+out/
+.DS_Store
+Thumbs.db
+npm-debug.log*
+nginx/certs/
