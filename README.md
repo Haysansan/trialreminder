@@ -63,7 +63,7 @@ ID in an error message) into the Request ID box on the dashboard, or use Explore
 
 `.github/workflows/ci.yml`: on push to `main`, test all 5 services, build and push 5
 images to Docker Hub tagged with the commit SHA (and `latest`), then SSH to the
-server and run `IMAGE_TAG=<sha> ./deploy.sh`. A failing test stops the pipeline.
+server and run `./deploy.sh <sha>`. A failing test stops the pipeline.
 
 GitHub repository secrets:
 
@@ -73,7 +73,7 @@ GitHub repository secrets:
 | `DOCKERHUB_TOKEN` | Docker Hub access token (Read & Write) |
 | `SSH_HOST` | server IP or host name (leave unset to skip the deploy step) |
 | `SSH_USER` | user on the server, for example `deploy` |
-| `SSH_PRIVATE_KEY` | private key whose public key is in the server's `~/.ssh/authorized_keys` |
+| `SSH_KEY` | private key whose public key is in the server's `~/.ssh/authorized_keys` |
 | `SSH_PORT` | optional, default 22 |
 | `DEPLOY_PATH` | optional, default `trialreminder` (relative to the user's home) |
 

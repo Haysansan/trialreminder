@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs on the server. GitHub Actions calls it over SSH after the images are
-# pushed:  IMAGE_TAG=<commit sha> ./deploy.sh
+# pushed:  ./deploy.sh <commit sha>   (no argument = latest)
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -10,7 +10,7 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
-export IMAGE_TAG="${IMAGE_TAG:-latest}"
+export IMAGE_TAG="${1:-${IMAGE_TAG:-latest}}"
 SERVICES="user-service subscription-service catalog-service notification-service analytics-service"
 
 echo "deploy: updating config files from Git"
@@ -27,4 +27,4 @@ docker compose up -d --no-build --remove-orphans
 
 docker image prune -f > /dev/null
 docker compose ps
-echo "deploy: done (${IMAGE_TAG})"
+echo "Deployed ${IMAGE_TAG}"
